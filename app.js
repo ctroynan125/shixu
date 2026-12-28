@@ -34,21 +34,45 @@ function date(offset){
 }
 const iso = d => [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
 const monday = n => n-(date(n).getDay()+6)%7
-const sample = [
-  ['夜间睡眠',0,0],['起床洗漱',1,420],['早餐',2,440],['晨间阅读',3,470],['地铁通勤',4,510],
-  ['团队晨会',9,540],['产品方案设计',5,600],['午餐',6,720],['午间休息',7,765],
-  ['项目沟通',9,810],['设计评审',5,900],['户外跑步',8,1050],['晚餐',6,1110],
-  ['自由时间',7,1170],['夜间睡眠',0,1380]
-].map(([name,cat,start])=>({name,cat,start:start*60}))
 const cloud=window.shixuCloud
 const key=cloud?.key||'shixu-pages-v1'
-let state,toastTimer
+// Keep the storage key independent of application and cache releases.
+let state,toastTimer,lastSaved=null
 if(cloud)state=cloud.initial
-else try{state=JSON.parse(localStorage.getItem(key))}catch{}
-state ||= {hidden:[],logs:{},plans:{},tasks:[['整理用户访谈笔记',5,false,iso(today),0],['阅读《设计心理学》',3,false,iso(date(1)),1],['户外跑步 30 分钟',8,false,iso(today),2],['准备晨会资料',9,true,iso(date(-1)),3]]}
+else{
+  try{
+    lastSaved=localStorage.getItem(key)
+    if(lastSaved!==null){
+      state=unpackRecords(lastSaved)
+      if(!state)throw Error()
+    }
+  }catch{
+    main.innerHTML='<p>无法读取本机记录，已停止写入。请检查浏览器存储权限或更新应用，不要清除网站数据。</p>'
+    if(lastSaved!==null){
+      const link=document.createElement('a')
+      link.href=URL.createObjectURL(new Blob([lastSaved],{type:'application/json'}))
+      link.download='时序原始记录.json'
+      link.textContent='导出原始记录'
+      main.append(link)
+    }
+    throw Error('Storage unavailable or incompatible')
+  }
+}
+state ||= {hidden:[],logs:{},plans:{},tasks:[],seeded:true,schema:1}
 function save(){
   if(cloud)return cloud.save(state)
-  try{localStorage.setItem(key,JSON.stringify(state))}catch{notice('浏览器未允许本地保存')}
+  try{
+    let raw=JSON.stringify(state)
+    if(raw===lastSaved&&state.schema)return
+    if(localStorage.getItem(key)!==lastSaved)return notice('其他窗口已修改记录，请先导出本页备份再刷新')
+    if(lastSaved!==null&&!state.schema){
+      if(!localStorage.getItem(key+'-before-transfer'))localStorage.setItem(key+'-before-transfer',lastSaved)
+      state.schema=1
+      raw=JSON.stringify(state)
+    }
+    localStorage.setItem(key,raw)
+    lastSaved=raw
+  }catch{notice('本机保存失败，请导出备份')}
 }
 const now = () => {
   const d=new Date()
@@ -83,7 +107,7 @@ const taskGroup=c=>groups.includes(c)?c:c===9?5:10
 if(!state.unified){
   // Carry edits made before the unified calendar into the same dated plan.
   for(const [key,log] of Object.entries(state.logs)){
-    const base=state.plans[key]??sample
+    const base=state.plans[key]??[]
     const remaining=key===iso(today)?base.filter(r=>r.start>now()):[]
     if(log.length)state.plans[key]=[...log,...remaining]
   }
@@ -101,16 +125,13 @@ for(const t of state.tasks){
   if(t.length===3)t.push(iso(today),3)
   if(t[2]&&!t[6])t[6]=t[3]||t[5]||state.day
 }
-if(!state.seeded){
-  for(const n of [-1,0,1])state.plans[iso(date(n))]??=structuredClone(sample)
-  state.seeded=true
-}
-state.plans[state.day]??=[{name:'待归类',cat:10,start:0}]
+state.seeded=true
+state.plans[state.day]??=[]
 state.logs[state.day]??=[]
 save()
 function current(){
   const timer=state.logs[state.day].at(-1)
-  return timer&&(timer.target!=null||state.resume)?timer:rows(0).findLast(r=>r.start<=now())
+  return timer&&(timer.target!=null||state.resume)?timer:rows(0).findLast(r=>r.start<=now())??{name:'暂无安排',cat:10,start:now()}
 }
 const nextIndex=()=>rows(0).findIndex(r=>r.start>now())
 const next=()=>rows(0)[nextIndex()]
@@ -1033,23 +1054,45 @@ function unpackRecords(raw){
   }
   const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)
   const days=records=>obj(records)&&Object.values(records).every(list=>Array.isArray(list)&&list.every(r=>typeof r?.name==='string'&&Number.isFinite(r.start)))
-  if(!Array.isArray(data?.tasks)||!data.tasks.every(t=>Array.isArray(t)&&typeof t[0]==='string'&&Number.isInteger(t[1])&&typeof t[2]==='boolean')||
+  if(data?.schema>1||!Array.isArray(data?.tasks)||!data.tasks.every(t=>Array.isArray(t)&&typeof t[0]==='string'&&Number.isInteger(t[1])&&typeof t[2]==='boolean')||
     !Array.isArray(data.hidden)||!days(data.plans)||!days(data.logs)||!Array.isArray(data.goals??[])||!(data.goals??[]).every(obj)||
     (data.prefs!=null&&!obj(data.prefs))||(data.navOrder!=null&&!Array.isArray(data.navOrder))||
     (data.categories!=null&&(!Array.isArray(data.categories)||!data.categories.every(c=>Array.isArray(c)&&typeof c[0]==='string')))||
     (data.habits!=null&&(!Array.isArray(data.habits.groups)||!Array.isArray(data.habits.items)||!data.habits.items.every(h=>obj(h?.log)))))return
   return data
 }
-function confirmRecords(raw,undo=false,file=false){
+// Legacy signatures are used only for opt-in cleanup, never to seed a new account.
+function demoRecords(){
+  const sample = [
+  ['夜间睡眠',0,0],['起床洗漱',1,420],['早餐',2,440],['晨间阅读',3,470],['地铁通勤',4,510],
+  ['团队晨会',9,540],['产品方案设计',5,600],['午餐',6,720],['午间休息',7,765],
+  ['项目沟通',9,810],['设计评审',5,900],['户外跑步',8,1050],['晚餐',6,1110],
+  ['自由时间',7,1170],['夜间睡眠',0,1380]
+].map(([name,cat,start])=>({name,cat,start:start*60}))
+  const days=Object.keys(state.plans).filter(day=>/^\d{4}-\d{2}-\d{2}$/.test(day)&&JSON.stringify(state.plans[day])===JSON.stringify(sample))
+  const names=['整理用户访谈笔记','阅读《设计心理学》','户外跑步 30 分钟','准备晨会资料']
+  const linked=new Set(state.goals.flatMap(g=>g.tasks??[]))
+  const tasks=state.tasks.filter((t,index)=>{
+    if(linked.has(index))return false
+    const i=names.indexOf(t[0])
+    if(i<0||!/^\d{4}-\d{2}-\d{2}$/.test(t[3]))return false
+    const expected=[names[i],[5,3,8,9][i],i===3,t[3],i]
+    if(i===3)expected.push(null,t[3])
+    return JSON.stringify(t)===JSON.stringify(expected)
+  })
+  return {days,tasks,count:days.length+tasks.length}
+}
+function confirmRecords(raw,undo=false,file=false,cleanup=''){
   const data=unpackRecords(raw)
   if(!data)return notice('备份损坏、版本不支持或记录无效，当前数据未修改')
-  const title=undo?'恢复替换前的记录':file?'导入备份':'从旧地址复制记录'
-  modal(title,`<p>这份记录有 ${data.tasks.length} 条待办、${data.goals?.length||0} 个目标、${data.habits?.items?.length||0} 个习惯。</p>
+  const title=cleanup?'清理旧版示例':undo?'恢复替换前的记录':file?'导入备份':'从旧地址复制记录'
+  modal(title,`${cleanup?`<p>${esc(cleanup)}</p>`:''}<p>这份记录有 ${data.tasks.length} 条待办、${data.goals?.length||0} 个目标、${data.habits?.items?.length||0} 个习惯。</p>
     <p class="help">${file?'请只导入自己的时序备份。':''}将替换${cloud?'云端和关联设备':'此地址'}的全部记录，不会合并。替换前会在此浏览器保留一份备份。</p>
-    ${button('applyTransfer',undo?'确认恢复':file?'确认导入':'复制并使用','primary')}`)
+    ${button('applyTransfer',cleanup?'确认清理':undo?'确认恢复':file?'确认导入':'复制并使用','primary')}`)
   form.querySelector('[data-do="applyTransfer"]').onclick=e=>{
     e.stopPropagation()
     try{
+      if(!cloud&&localStorage.getItem(key)!==lastSaved)return notice('其他窗口已更改记录，请刷新后重试')
       if(cloud?.blocked())return notice('请先完成同步或处理冲突，再恢复记录')
       localStorage.setItem(backupKey,JSON.stringify(state))
       if(cloud)return cloud.replace(data)
@@ -1112,7 +1155,7 @@ function settings(){
       (previousOrigin?row('copyRecords','ArrowRight','从旧地址复制记录',new URL(previousOrigin).hostname):'')+
       row('exportRecords','Archive','导出备份','完整 JSON')+row('exportTable','ListChecks','导出表格','CSV')+row('history','Calendar','本机历史备份','7 个使用日')+row('importRecords','Folder','导入备份')+
       (readTransferBackup()?row('undoTransfer','Undo2','恢复替换前的记录'):'')+
-      (cloud?'':row('reset','RotateCcw','重置示例数据')))}
+      (demoRecords().count?row('cleanDemo','Trash2','清理旧版示例'):''))}
     </div>`
 }
 function navPreview(){
@@ -1705,7 +1748,14 @@ document.addEventListener('click',e=>{
       if(id==='notify')notice('已保存偏好，预览版暂不发送目标结算通知')
       break
     case 'stored':return storedGoals(id)
-    case 'reset':return modal('重置示例数据？','<p>这会清除本原型的编辑和导航偏好。</p>',()=>{setTimeout(()=>{localStorage.removeItem(key);location.reload()},0)},'重置')
+    case 'cleanDemo':{
+      const {days,tasks}=demoRecords()
+      const data={...state,plans:{...state.plans},tasks:state.tasks.filter(t=>!tasks.includes(t))}
+      const indices=new Map(data.tasks.map((task,i)=>[task,i]))
+      data.goals=state.goals.map(g=>g.tasks?{...g,tasks:g.tasks.map(i=>indices.get(state.tasks[i]))}:g)
+      for(const day of days)delete data.plans[day]
+      return confirmRecords(JSON.stringify(data),false,false,'将清理以下旧版示例：'+[...days,...tasks.map(t=>t[0])].join('、'))
+    }
   }
   if(dialog.open)dismissDialog()
   save()
