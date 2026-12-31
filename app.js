@@ -2251,9 +2251,9 @@ function createHabits(){
         const list=items.filter(h=>h.period===p)
         if(list.length)body+=`<section class="hPanel">${index===0?matrix(list,p):bars(list,p)}</section>`
       })
-      sheet('习惯',`<h1>习惯</h1><div class="hTabs">${['报告','进度','动态','排行榜'].map((s,i)=>local('t'+i,s,index===i?'selected':'')).join('')}</div>
-        ${filters}${items.length?body:'<p class="empty">暂无习惯</p>'}`,'hFull hInsights')
-      form.firstElementChild.innerHTML=button('close',icon('ChevronDown',24),'circle glass','返回习惯')+(index===2?local('span',(year?'年':'月')+icon('ChevronDown',16),'glass','切换月或年'):'')
+      sheet('习惯统计',`<div class="hTabs">${['报告','进度','动态','排行榜'].map((s,i)=>local('t'+i,s,index===i?'selected':'')).join('')}</div>
+        ${filters}${items.length?body:'<p class="empty">暂无习惯</p>'}`,'hInsights')
+      if(index===2)form.firstElementChild.insertAdjacentHTML('beforeend',local('span',(year?'年':'月')+icon('ChevronDown',14),'glass','切换月或年'))
       bind(k=>{
         if(k==='span')year=!year
         else if(k.startsWith('heat'))heatDate=move(year?3:2,heatDate,k.endsWith('-')?-1:1)

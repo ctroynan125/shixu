@@ -72,7 +72,7 @@ header{margin:0 0 28px;min-height:48px}
 .segment .chosen{color:#09090a;font-weight:650}
 .segment{padding:4px}
 .segment button{height:37px;min-width:54px;color:#6f6f74;font-size:16px;padding:0 14px}
-nav{position:fixed;bottom:var(--inset);left:50%;transform:translateX(-50%);z-index:5;padding:5px;max-width:calc(100% - 38px);width:max-content}
+nav{position:fixed;bottom:var(--inset);left:50vw;transform:translateX(-50%);z-index:5;padding:5px;max-width:calc(100vw - 38px);width:max-content}
 nav.glass{box-shadow:0 7px 32px #15162116,0 2px 9px #03081908,inset 0 1px 2px 1px white,inset 0 -1px 1px white,inset 2px 0 2px #ffffffc9,inset -2px 0 2px #ffffffad}
 nav button{height:56px;width:min(91px,calc((100vw - 52px)/5));min-width:0;color:var(--ink)}
 nav .chosen{color:#000}
@@ -658,7 +658,6 @@ dialog.scheduleDrawer[open]{padding:16px 16px var(--inset);overflow:hidden}
 /* 习惯 */
 body:has(main.habits){padding-bottom:0}
 main.habits{max-width:700px;padding-bottom:12px;height:calc(100dvh - var(--inset) - 130px);overflow-y:auto;scrollbar-width:none}
-.hInsights h1{text-align:center;font-size:23px;letter-spacing:1px;margin:21px 0}
 .hTop,.hSection,.hLine,.hDate,.hPicker,.hIdentity,.hFoot,.hTip,.hFilters{display:flex;align-items:center;gap:10px}
 .hTop{margin-bottom:14px}
 .hTop h1{margin-right:auto}
@@ -805,11 +804,10 @@ dialog.hLibrary{background:color-mix(in srgb,#bb9179 10%,var(--paper))}
 .hSort details:not([open]) summary svg{transform:rotate(-90deg)}
 .hSort form:has(>.primary){grid-template-rows:auto auto 1fr}
 .hSort details+details{margin-top:20px}
+dialog.hInsights{width:min(520px,100% - 16px);margin:auto auto max(8px,env(safe-area-inset-bottom));max-height:82dvh;border-radius:36px;overscroll-behavior:contain;background:color-mix(in srgb,var(--paper) 90%,transparent)}
 .hInsights form{gap:16px}
-.hInsights form>.between{display:flex}
-.hInsights .between button:not(.circle){height:43px;padding:0 14px}
-.hInsights h1{margin:4px 0 0}
-.hInsights .hTabs{gap:20px;margin:2px 0 5px}
+.hInsights .between button:not(.circle){height:42px;padding:0;gap:2px}
+.hInsights .hTabs{gap:clamp(6px,3vw,20px);margin:2px 0 5px}
 .hFilters{justify-content:center;flex-wrap:wrap}
 .hFilters button{font-size:21px;border-radius:15px;padding:7px 10px;filter:grayscale(1);opacity:.55}
 .hFilters .selected{filter:none;opacity:1;background:var(--soft)}
@@ -852,7 +850,8 @@ dialog.hLibrary{background:color-mix(in srgb,#bb9179 10%,var(--paper))}
  dialog.hEditor,dialog.hGroups{top:var(--sheetTop,0px);bottom:calc(100dvh - var(--sheetHeight,100dvh) - var(--sheetTop,0px))}
  dialog.hEditor{max-height:min(94dvh,var(--sheetHeight,100dvh) - var(--inset) - 10px)}
  dialog.hGroups{height:var(--sheetHeight,100dvh)}
- nav:has(button:nth-child(6)){max-width:calc(100% - 24px)}
+ html:has(nav button:nth-child(6)){scrollbar-width:thin}
+ nav:has(button:nth-child(6)){max-width:calc(100vw - 24px)}
  nav:has(button:nth-child(6)) button{min-width:0}
 }
 @media(max-height:720px){
