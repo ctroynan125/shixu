@@ -715,6 +715,7 @@ function installLocale(getLanguage,getNames){
     }
     if(lang===1)return
     function visit(node){
+      if((node.nodeType===3?node.parentElement:node)?.closest?.('.sxCard,.sxPanel,dialog:has(.sxPerson),dialog:has([name="url"]),dialog:has([name="user"]),dialog:has([name="backup"]),dialog:has([name="minutes"]),dialog:has(#chooseRemote)'))return
       if(node.nodeType===3){
         if(!node.parentElement||node.parentElement.closest('script,style,textarea,title,[contenteditable]'))return
         const value=translate(node.data)

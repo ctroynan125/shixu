@@ -35,7 +35,7 @@ function date(offset){
 const iso = d => [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-')
 const monday = n => n-(date(n).getDay()+6)%7
 const cloud=window.shixuCloud
-const key=cloud?.key||'shixu-pages-v1'
+const key=cloud?.key||window.localAccounts?.key||'shixu-pages-v1'
 // Keep the storage key independent of application and cache releases.
 let state,toastTimer,lastSaved=null
 if(cloud)state=cloud.initial
@@ -136,7 +136,7 @@ function current(){
 const nextIndex=()=>rows(0).findIndex(r=>r.start>now())
 const next=()=>rows(0)[nextIndex()]
 
-const linkedPage=cloud?.page??{'#insights':3,'#habits':6}[location.hash]
+const linkedPage=cloud?.page??window.localAccounts?.page??{'#insights':3,'#habits':6}[location.hash]
 let page=visibleTabs().includes(linkedPage)?linkedPage:visibleTabs()[0]
 let day=0, filter=0, period=0, metric=5
 function notice(text){
@@ -1164,6 +1164,7 @@ function settings(){
   const toggle=(key,symbol,title,checked=prefs[key],action='pref:'+key)=>`<button type="button" class="entry" data-do="${action}" role="switch" aria-checked="${!!checked}">${icon(symbol,21)}<span class="grow">${title}</span><i class="switch"></i></button>`
   const group=(title,body)=>`<section><h3>${title}</h3><div class="pad">${body}</div></section>`
   const detail=(title,body)=>`<div class="narrow detail"><header>${circle('backSettings','ChevronLeft','返回设置','glass')}<h2>${title}</h2></header>${body}</div>`
+  if(window.localAccounts&&settingsDetail==='sync')return detail('同步与备份',localAccounts.panel())
   if(cloud&&settingsDetail==='sync')return detail('同步与备份',syncPanel())
   if(settingsDetail==='theme'||settingsDetail==='language'){
     const appearance=settingsDetail==='theme'
@@ -1198,8 +1199,8 @@ function settings(){
       group('进阶功能',['App 应用计时','睡眠数据','健身数据','正念数据'].map((s,i)=>row('integration:'+(i+3),['Layers','Moon','Dumbbell','Leaf'][i],s,'未连接')).join('')))
   }
   return `<div class="narrow">
-    ${cloud?accountCard():button('about',icon('Crown',36)+'<span class="grow"><b>时序 · 个人版</b><small id="storageStatus">本机版 · 数据保存在此设备</small></span>'+icon('ChevronRight'),'profile')}
-    ${group('数据同步',(cloud?row('detail:sync','RotateCcw','同步与备份','私人云端'):'')+['iCloud 同步','提醒事项同步','系统日历同步','健康与睡眠'].map((s,i)=>row('system',['Cloud','ListChecks','Calendar','HeartPulse'][i],s,'未连接')).join(''))}
+    ${window.localAccounts?localAccounts.card():cloud?accountCard():button('about',icon('Crown',36)+'<span class="grow"><b>时序 · 个人版</b><small id="storageStatus">本机版 · 数据保存在此设备</small></span>'+icon('ChevronRight'),'profile')}
+    ${group('数据同步',(window.localAccounts?row('detail:sync','RotateCcw','同步与备份','WebDAV') :cloud?row('detail:sync','RotateCcw','同步与备份','私人云端'):'')+['iCloud 同步','提醒事项同步','系统日历同步','健康与睡眠'].map((s,i)=>row('system',['Cloud','ListChecks','Calendar','HeartPulse'][i],s,'未连接')).join(''))}
     ${group('日程与计时',row('detail:nav','SlidersHorizontal','底部导航栏')+row('detail:notifications','Bell','通知')+row('detail:tracking','Timer','时间追踪',prefs.tracking?'开启':'关闭'))}
     ${group('个性化',row('categories','Folder','任务分类')+row('detail:theme','Appearance','外观模式',themes[prefs.theme])+
       row('detail:language','Language','语言',languages[prefs.language])+
@@ -1606,6 +1607,7 @@ document.addEventListener('click',e=>{
   const item=e.target.closest('[data-do]')
   if(!item||dialog.matches('[open].leaving'))return
   const [action,id,offset]=item.dataset.do.split(':'),i=Number(id)
+  if(window.localAccounts&&action==='account')return localAccounts.act(id,offset)
   if(cloud&&action==='account')return accountAction(id,offset)
   const oldSegment=item.closest('.segment')?.querySelector('.chosen')?.getBoundingClientRect()
   switch(action){
