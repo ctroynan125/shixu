@@ -230,15 +230,75 @@ function controls(){
   return '<div class="row">'+button('pause',icon(state.resume?'Play':'Pause',18)+(state.resume?'继续':'暂停'),'secondary')+
     button('next','下一项'+icon('SkipForward',17),'primary')+'</div>'
 }
+function chainRows(){
+  const {matches}=demoRecords()
+  return rows(0).map((r,i)=>({r,i})).filter(({r})=>!matches.has(r))
+}
+const chainWeek=[...'一二三四五六日']
+function dueChains(){
+  const d=date(day)
+  return (state.chains??[]).filter(c=>c.date===iso(d)||c.weekdays.includes((d.getDay()+6)%7))
+}
+function chainTitle(){
+  return (day===0?'今日':iso(date(day)).slice(5))+'行为链'
+}
+function chainList(){
+  const key=iso(date(day))
+  return dueChains().map(c=>{
+    const done=c.steps.filter((s,j)=>c.log[key]?.[j]===s).length
+    return entry('chainView:'+state.chains.indexOf(c),icon('Link2'),c.name,done+'/'+c.steps.length+' 步')
+  }).join('')
+}
+function showChains(){
+  const list=day===0?chainRows():[]
+  modal(chainTitle(),'<div class="row">'+button('chainManage','管理全部','secondary')+button('chainEdit:-1','＋ 新增行为链','primary')+'</div>'+
+    '<div>'+(chainList()||'<p class="help">当天没有安排行为链</p>')+'</div>'+
+    (day===0&&(list.some(({r})=>r===current())||current().target!=null)?controls():'')+
+    (list.length?'<div><h3>今日日程</h3>'+list.map(({r,i})=>entry('pick:'+i,glyph(r.cat),r.name,hm(r.start),icon('Play',16))).join('')+'</div>':''))
+}
+function manageChains(){
+  modal('管理行为链',button('chainEdit:-1','＋ 新增行为链','primary')+'<div>'+
+    (state.chains??[]).map((c,i)=>entry('chainEdit:'+i,icon('Link2'),c.name,c.date||'每周'+c.weekdays.map(n=>chainWeek[n]).join('、'))).join('')+'</div>')
+}
+function editChain(i){
+  const c=state.chains?.[i]
+  modal(c?'编辑行为链':'新增行为链',`
+    <label>名称<input name="name" required maxlength="40" value="${esc(c?.name??'')}" placeholder="例如 晨间准备"></label>
+    <label>步骤 · 每行一步<textarea name="steps" rows="4" required placeholder="喝水&#10;拉伸&#10;阅读">${esc(c?.steps.join('\n')??'')}</textarea></label>
+    <label>安排<select name="repeat"><option value="once">指定日期</option><option value="weekly" ${c?.weekdays.length?'selected':''}>每周重复</option></select></label>
+    <label id="chainDate">日期<input type="date" name="onDate" required value="${esc(c?.date||iso(date(day)))}"></label>
+    <div id="chainWeek"><p class="help">选择周几（可多选）</p><div class="chainDays">${chainWeek.map((w,n)=>`<label><input type="checkbox" name="weekday" value="${n}" ${c?.weekdays.includes(n)?'checked':''}><span>${w}</span></label>`).join('')}</div></div>
+    ${c?button('chainDelete:'+i,'删除行为链','text'):''}`,f=>{
+    const steps=f.steps.split('\n').map(s=>s.trim()).filter(Boolean)
+    if(!f.name.trim()||!steps.length)return '请输入名称和步骤'
+    const weekly=f.repeat==='weekly'
+    const weekdays=weekly?new FormData(form).getAll('weekday').map(Number):[]
+    if(weekly&&!weekdays.length)return '请至少选择一天'
+    const chains=state.chains??=[]
+    chains[c?i:chains.length]={name:f.name.trim(),steps,weekdays,date:weekly?'':f.onDate,log:c?.log??{}}
+  },'保存',manageChains)
+  form.onchange=()=>{
+    const weekly=form.elements.repeat.value==='weekly'
+    $('#chainDate').style.display=weekly?'none':''
+    form.elements.onDate.disabled=weekly
+    $('#chainWeek').style.display=weekly?'':'none'
+  }
+  form.onchange()
+}
+function viewChain(i){
+  const c=state.chains[i],log=c.log[iso(date(day))]
+  modal(esc(c.name),'<div>'+c.steps.map((s,j)=>entry('chainStep:'+i+':'+j,log?.[j]===s?'✓':'○',s,'','')).join('')+'</div>'+
+    '<div class="row">'+button('chain','返回','secondary')+button('chainEdit:'+i,'编辑行为链','primary')+'</div>')
+}
 function chain(){
-  const list=rows(0),offset=nextIndex()<0?list.length:nextIndex()
-  return `<section class="chain"><div class="cardtop"><h2>今日行为链</h2>${button('chain','全部'+icon('ChevronRight',14),'text')}</div>
-    ${list.slice(offset,offset+5).map((r,j)=>entry('pick:'+(j+offset),glyph(r.cat),r.name,'',`<time>${hm(r.start)}</time>${icon('ChevronRight',15)}`)).join('')||'<p class="empty">已到最后一项</p>'}</section>`
+  const list=day===0?chainRows().filter(({r})=>r.start>now()):[]
+  return `<section class="chain"><div class="cardtop"><h2>${chainTitle()}</h2>${button('chain','全部'+icon('ChevronRight',14),'text')}</div>
+    ${chainList()}${list.slice(0,5).map(({r,i})=>entry('pick:'+i,glyph(r.cat),r.name,'',`<time>${hm(r.start)}</time>${icon('ChevronRight',15)}`)).join('')||(dueChains().length?'':button('chainEdit:-1','＋ 新增行为链','text'))}</section>`
 }
 function schedule(){
   const month=view===1?'':button('date',date(day).getMonth()+1+'月','monthTitle','选择日期')
   return `<div class="workspace"><section class="calendar">
-    <header><div class="calHeading">${circle('scheduleMenu','ScheduleMenu','日程菜单','glass')}${month}${circle('chain','Link2','今日行为链','glass')}</div>${segment('view',['天','时间轴','月','列表'],view)}</header>
+    <header><div class="calHeading">${circle('scheduleMenu','ScheduleMenu','日程菜单','glass')}${month}${circle('chain','Link2',chainTitle(),'glass')}</div>${segment('view',['天','时间轴','月','列表'],view)}</header>
     ${scheduleBody()}
     </section><aside><section class="running"><div class="cardtop"><h2>当前活动</h2>${button('insert',icon('Plus',16)+'临时插入','text')}</div>
       <div class="clock" data-clock></div><div class="activity">${glyph(current().cat)}${esc(current().name)}</div>${controls()}</section>${chain()}</aside></div>${circle('add','Plus','新增日程','fab glass')}`
@@ -334,22 +394,11 @@ function manageGroups(sorting=false){
 }
 function enableSorting(list,onSort){
     const commit=()=>onSort(Array.from(list.children,r=>+r.dataset.group))
-    list.onpointerdown=e=>{
-      const grip=e.target.closest('.grip')
-      if(!grip)return
-      const row=grip.parentElement
-      row.classList.add('moving')
-      list.setPointerCapture(e.pointerId)
-      list.onpointermove=ev=>{
-        const over=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.groupRow')
-        if(over&&over!==row&&list.contains(over))list.insertBefore(row,ev.clientY>row.getBoundingClientRect().top?over.nextSibling:over)
-      }
-      list.onlostpointercapture=()=>{
-        list.onpointermove=null
-        row.classList.remove('moving')
-        commit()
-      }
-    }
+    Sortable.create(list,{
+      handle:'.grip',draggable:'.groupRow',ghostClass:'moving',forceFallback:true,
+      animation:matchMedia('(prefers-reduced-motion: reduce)').matches?0:160,
+      onUpdate:commit
+    })
     list.onkeydown=e=>{
       const row=e.target.closest('.groupRow')
       if(!row||!['ArrowUp','ArrowDown'].includes(e.key))return
@@ -427,7 +476,8 @@ function taskEditor(i){
     })
 }
 
-const ambiences=[['关闭','Muted'],['雨声','Rain','rain'],['海浪','Waves','waves'],['篝火','Fire','fire'],['森林','Leaf','forest']]
+const ambiences=[['关闭','Muted'],['雨声','Rain','rain'],['海浪','Waves','waves'],['篝火','Fire','fire'],['森林','Leaf','forest'],
+  ['白噪音','Sound','white'],['粉红噪音','Sound','pink'],['棕噪音','Sound','brown']]
 const noise=new Audio()
 noise.loop=true
 let screenLock,lockPending=false,awakeVideo
@@ -465,7 +515,19 @@ async function syncScreen(){
   }finally{lockPending=false}
 }
 document.addEventListener('visibilitychange',syncScreen)
+let lastActivity
 function syncFocus(){
+  const bridge=window.webkit?.messageHandlers?.focus
+  if(bridge){
+    const active=state.resume||current()
+    const paused=!!state.resume
+    const key=JSON.stringify([active.target,active.start,active.prior,paused,prefs.language])
+    if(key!==lastActivity){
+      lastActivity=key
+      const elapsed=(active.prior||0)+(paused?0:now()-active.start)
+      bridge.postMessage({target:active.target??-1,elapsed,paused,lang:appLanguage(prefs.language)})
+    }
+  }
   syncScreen()
   const sound=!state.resume&&current().target!=null&&prefs.noise
   if(!sound){noise.pause();return}
@@ -486,28 +548,6 @@ function focusSettings(key){
   form.querySelector('.primary').remove()
   form.querySelector('.between').innerHTML=button('close','关闭')+'<h2>'+title+'</h2><button type="submit">确定</button>'
 }
-function focusLock(){
-  const d=new Date()
-  const month=lunar.formatToParts(d).find(p=>p.type==='month')?.value||''
-  const day=lunarDay(d)
-  modal('锁屏预览',`<div class="lockDate">${d.getMonth()+1}月${d.getDate()}日${weekName(0)} · ${month}${day===month?'':day}</div>
-    <time></time>
-    <svg class="lockHills" viewBox="0 0 400 450" preserveAspectRatio="none" aria-hidden="true">
-      <path fill="#c1c3c5" d="M0 70Q65 55 155 134T400 51V450H0Z"/>
-      <path fill="#92969b" d="M0 203Q106 148 215 142T400 87V450H0Z"/>
-      <path fill="#62676e" d="M0 108Q90 155 139 199T400 262V450H0Z"/>
-      <path fill="#363a40" d="M0 312Q88 283 157 276T400 166V450H0Z"/>
-    </svg>
-    <section class="lockCard"><div class="lockLive">
-      <div class="grow">${icon('Timer',20)} <b></b><output></output></div>
-      ${button('endFocus','放弃','lockStop')}</div>
-      ${prefs.lockPreview?'':`<div class="lockAsk">允许在锁屏预览中显示时序的实时活动？<div class="row">${button('close','不允许')}${button('allowPreview','允许')}</div></div>`}
-    </section>
-    ${button('close','返回专注','lockBack')}`)
-  dialog.className='focusLock'
-  form.firstElementChild.innerHTML=icon('LockKeyhole',18)+' 锁屏预览'
-  tick()
-}
 function focusView(){
   const active=state.resume||current()
   const controlsTop=circle('awake','Sun','屏幕常亮','glass'+(prefs.awake?' enabled':''))+circle('noise',prefs.noise?'Sound':'Muted','白噪音','glass'+(prefs.noise?' enabled':''))
@@ -524,10 +564,9 @@ function focusView(){
     </button>
     ${button('changeFocus',icon('Tag',16)+'<span>'+esc(active.name)+'</span>','focusName','修改专注任务')}
     <div class="row focusActions">${button('pause',(state.resume?'继续':'暂停')+' · 长按结束','holdFocus')}
-      ${button('confirmEnd','结束','text danger')}</div>
+      </div>
     </div>`
-  const lock=active.target!=null?circle('focusLock','LockKeyhole','锁屏预览','glass'):''
-  return '<section class="narrow focus">'+header('',controlsTop+lock)+(active.target!=null?live:setup)+'</section>'
+  return '<section class="narrow focus">'+header('',controlsTop)+(active.target!=null?live:setup)+'</section>'
 }
 function bindHold(){
   const control=$('.holdFocus')
@@ -627,13 +666,6 @@ function tick(){
   const seconds=Math.abs(left)
   readout.textContent=(left<0?'+':'')+(seconds>=3600?clock(seconds):clock(seconds).slice(3))
   readout.classList.toggle('long',seconds>=3600)
-  if(dialog.matches('.focusLock[open]')){
-    form.querySelector('time').textContent=hm(now())
-    form.querySelector('b').textContent=state.resume?'已暂停':left<0?'已超时':'专注中…'
-    const output=form.querySelector('output')
-    output.textContent=readout.textContent
-    output.classList.toggle('long',seconds>=3600)
-  }
   $('.elapsed').setAttribute('stroke-dasharray',(target?Math.max(0,Math.min(1,elapsed/target)):0)+' 1')
 }
 setInterval(tick,1000)
@@ -1058,6 +1090,9 @@ function unpackRecords(raw){
     !Array.isArray(data.hidden)||!days(data.plans)||!days(data.logs)||!Array.isArray(data.goals??[])||!(data.goals??[]).every(obj)||
     (data.prefs!=null&&!obj(data.prefs))||(data.navOrder!=null&&!Array.isArray(data.navOrder))||
     (data.categories!=null&&(!Array.isArray(data.categories)||!data.categories.every(c=>Array.isArray(c)&&typeof c[0]==='string')))||
+    (data.chains!=null&&(!Array.isArray(data.chains)||!data.chains.every(c=>typeof c?.name==='string'&&typeof c.date==='string'&&
+      Array.isArray(c.steps)&&c.steps.every(s=>typeof s==='string')&&Array.isArray(c.weekdays)&&c.weekdays.every(n=>Number.isInteger(n)&&n>=0&&n<7)&&
+      obj(c.log)&&Object.values(c.log).every(obj))))||
     (data.habits!=null&&(!Array.isArray(data.habits.groups)||!Array.isArray(data.habits.items)||!data.habits.items.every(h=>obj(h?.log)))))return
   return data
 }
@@ -1069,7 +1104,27 @@ function demoRecords(){
   ['项目沟通',9,810],['设计评审',5,900],['户外跑步',8,1050],['晚餐',6,1110],
   ['自由时间',7,1170],['夜间睡眠',0,1380]
 ].map(([name,cat,start])=>({name,cat,start:start*60}))
-  const days=Object.keys(state.plans).filter(day=>/^\d{4}-\d{2}-\d{2}$/.test(day)&&JSON.stringify(state.plans[day])===JSON.stringify(sample))
+  const matches=new Set(),days=[]
+  for(const [day,list] of Object.entries(state.plans)){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day))continue
+    const logged=new Set((state.logs[day]??[]).map(r=>r.start))
+    const before=matches.size
+    const originals=new Set()
+    for(const [i,r] of list.entries()){
+      if(logged.has(r.start))continue
+      const slot=sample.findLast(t=>t.start<=r.start)
+      if(!slot||slot.name!==r.name||slot.cat!==r.cat)continue
+      if(slot.start===r.start&&Object.keys(r).length===3){
+        originals.add(slot)
+        matches.add(r)
+      }else if(originals.has(slot)&&Array.isArray(list[i-1]?.alerts)&&
+        Array.isArray(r.alerts)&&!r.alerts.length&&Object.keys(r).length===4){
+        // Quick-add resumes a split plan with an empty reminder list.
+        matches.add(r)
+      }
+    }
+    if(matches.size>before)days.push(day)
+  }
   const names=['整理用户访谈笔记','阅读《设计心理学》','户外跑步 30 分钟','准备晨会资料']
   const linked=new Set(state.goals.flatMap(g=>g.tasks??[]))
   const tasks=state.tasks.filter((t,index)=>{
@@ -1080,7 +1135,7 @@ function demoRecords(){
     if(i===3)expected.push(null,t[3])
     return JSON.stringify(t)===JSON.stringify(expected)
   })
-  return {days,tasks,count:days.length+tasks.length}
+  return {days,tasks,matches,count:matches.size+tasks.length}
 }
 function confirmRecords(raw,undo=false,file=false,cleanup=''){
   const data=unpackRecords(raw)
@@ -1187,7 +1242,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme)
 
 function renderNav(){
   $('nav').className='glass'
-  $('nav').innerHTML=visibleTabs().map(i=>button('tab:'+i,icon(tabIcons[i],22)+tabs[i],i===page?'chosen':'',tabs[i])).join('')
+  $('nav').innerHTML=visibleTabs().map(i=>button('tab:'+i,icon(tabIcons[i],26),i===page?'chosen':'',tabs[i])).join('')
   $('nav .chosen')?.setAttribute('aria-current','page')
 }
 function render(){
@@ -1631,12 +1686,6 @@ document.addEventListener('click',e=>{
       if(action==='dictate')form.elements.name.focus()
       return
     }
-    case 'focusLock':return focusLock()
-    case 'allowPreview':
-      prefs.lockPreview=true
-      save()
-      return $('.lockAsk').remove()
-    case 'confirmEnd':return modal('结束专注？','<p>已记录的时间会保留在今天的时间轴中。</p>',endFocus,'结束专注')
     case 'endFocus':endFocus();break
     case 'pause':
       if(state.resume){begin(state.resume);state.resume=null}
@@ -1649,7 +1698,21 @@ document.addEventListener('click',e=>{
       notice('已开始 · '+current().name)
       break
     case 'pick':return pick(i)
-    case 'chain':return modal('今日行为链','<div><div class="activity">'+glyph(current().cat)+esc(current().name)+'</div>'+controls()+'</div><div>'+rows(0).map((r,j)=>entry('pick:'+j,glyph(r.cat),r.name,hm(r.start),icon('Play',16))).join('')+'</div>')
+    case 'chain':return showChains()
+    case 'chainManage':return manageChains()
+    case 'chainEdit':return editChain(i)
+    case 'chainView':return viewChain(i)
+    case 'chainStep':{
+      const c=state.chains[i],log=c.log[iso(date(day))]??={}
+      if(log[offset]===c.steps[offset])delete log[offset]
+      else log[offset]=c.steps[offset]
+      save()
+      render()
+      return viewChain(i)
+    }
+    case 'chainDelete':return modal('删除行为链','<p>删除「'+esc(state.chains[i].name)+'」及其完成记录？</p>',()=>{
+      state.chains.splice(i,1)
+    },'确认删除',manageChains)
     case 'insert':
       if(state.resume)return notice('请先恢复当前任务')
       return modal('临时活动',fields({cat:9}),f=>interrupt({name:f.name.trim(),cat:+f.cat}),'开始，暂停当前任务')
@@ -1749,12 +1812,25 @@ document.addEventListener('click',e=>{
       break
     case 'stored':return storedGoals(id)
     case 'cleanDemo':{
-      const {days,tasks}=demoRecords()
+      const {days,tasks,matches}=demoRecords()
       const data={...state,plans:{...state.plans},tasks:state.tasks.filter(t=>!tasks.includes(t))}
       const indices=new Map(data.tasks.map((task,i)=>[task,i]))
       data.goals=state.goals.map(g=>g.tasks?{...g,tasks:g.tasks.map(i=>indices.get(state.tasks[i]))}:g)
-      for(const day of days)delete data.plans[day]
-      return confirmRecords(JSON.stringify(data),false,false,'将清理以下旧版示例：'+[...days,...tasks.map(t=>t[0])].join('、'))
+      const preview=[]
+      for(const day of days){
+        const kept=[],removed=[]
+        for(const r of state.plans[day]){
+          if(!matches.has(r)){kept.push(r);continue}
+          removed.push(r.name)
+          // The next start time defines the preceding record's end.
+          const prev=kept.at(-1)
+          if(prev&&!(prev.cat===10&&prev.name==='待归类'))kept.push({name:'待归类',cat:10,start:r.start})
+        }
+        preview.push(day+'（'+removed.join('、')+'）')
+        if(kept.length)data.plans[day]=kept
+        else delete data.plans[day]
+      }
+      return confirmRecords(JSON.stringify(data),false,false,'将清理以下旧版示例：'+[...preview,...tasks.map(t=>t[0])].join('、'))
     }
   }
   if(dialog.open)dismissDialog()
@@ -1849,21 +1925,6 @@ function createHabits(){
     return `<div class="hItem" style="--c:${h.color};--fill:${ratio*100}%">
       ${hb('item:'+i,summary,'hSummary')}${a<=0&&eligible(h,a,b)?ring:`<span class="hRing inactive"><span>${esc(h.stamp)}</span></span>`}</div>`
   }
-  function emptyView(p){
-    const titles=['从一个小习惯开始','从一件每周要做的事开始','从一件每月要做的事开始','从一件每年要做的事开始','收藏常用的习惯']
-    const tips=['每天喝水、阅读或早睡，选一件能坚持的小事','每周运动三次，或留出时间陪伴家人','每月读一本书，或做一次大扫除','每年做一次体检、读完 12 本书','在编辑习惯时点亮星标，就能在这里看到它。']
-    return `<div class="hEmpty">
-      <svg viewBox="0 0 240 172" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-        <path d="M60 9l52 2-2 68-53-2zM63 12l46 2-2 62-47-2zM86 13l-2 61M62 32l46 2M61 53l47 2M31 142l177 1 21 23-217-2zM26 148l187 1M17 159l206 1M21 139l2-26h42l2 18M20 110h48v3H20zM48 110V94h5v16m0-16v-5h5v21m0-14h5v14M26 110q7-18 17 0M34 99c-5-4 4-6 0-11"/>
-        <path fill="currentColor" d="M102 101Q76 114 41 152q1 3 9 2 42-11 71-33 24 6 43 4l-3 28 8 1q37-52-21-55z"/>
-        <path d="M41 152l-7 4h14l2-2m111-1v3l14 1-6-4M102 101l5-27-9-41 1-10 3 6 3-4-2 9 11 29 15-5 11 10 63-1 7 2-5 2-2 3-3-2-51 16-1 11zM106 73l8-10m47 5 1 16m-43-23q6 38 21 7"/>
-        <path d="M126 59l-2-9q15-10 17 2-1 10-7 11l1 3m-3-11h.4m5-1h.4m-5 5q2 1 4-1"/>
-        <path fill="currentColor" d="M125 57q-14-14 1-18c-13-15 10-15 7-2q10 2 10 14l-4-3-4 2-3-2-6 2z"/>
-        <g fill="currentColor" stroke="none"><circle cx="118" cy="89" r="1.8"/><circle cx="125" cy="89" r="1.8"/><circle cx="132" cy="89" r="1.8"/></g>
-        <path d="M166 25v9m-4-4h8m15 15v7m-3-4h6m-43-32v6m-3-3h6M83 91v8m-4-4h8"/>
-      </svg>
-      <h2>${titles[p]}</h2><p>${tips[p]}</p><div>${hb('library','探索习惯库','primary')}${hb('new','自己创建','primary')}</div></div>`
-  }
   function view(){
     const p=tab===4?0:tab
     const list=active().filter(h=>belongs(h,tab))
@@ -1874,8 +1935,8 @@ function createHabits(){
       const items=list.filter(h=>h.group===(g?.id??-1))
       return items.length?section(g?titleOf(g):'无分组',items,g?.id):''
     }).join(''):section(icon(['Leaf','Heart','Trees','Trees','Star'][tab],21)+(tab===4?'我的收藏':intent[tab]+'我会…'),list)
-    return `<div class="hTop">${round('report','HabitReport','习惯统计')}${round('menu','HabitMore','更多操作')}</div>
-      <h1>习惯</h1>${periodTabs('tab',tab)}${content}${list.length?'':emptyView(tab)}
+    return `<header class="hTop"><h1>习惯</h1>${round('report','HabitReport','习惯统计')}${round('menu','HabitMore','更多操作')}</header>
+      ${periodTabs('tab',tab)}${content}
       ${list.length&&!data.hinted?`<div class="hTip">${icon('Sun')}<div class="grow"><b>点圆环打卡</b><small>点卡片其他地方，可以编辑习惯、查看历史记录。</small></div>${hb('hint',icon('X'),'circle','知道了')}</div>`:''}
       <div class="hDate glass">${arrow('move',-1)}${hb('today',`<span><small>${range(p,cursor)[0]===range(p,0)[0]?currentNames[p]:'回到'+currentNames[p]}</small>${label(p,cursor)}</span>`)}${arrow('move',1)}</div>`
   }
@@ -2240,4 +2301,8 @@ function createHabits(){
 }
 const habits=createHabits()
 renewGoals()
+installLocale(()=>prefs.language,()=>new Set([
+  ...state.tasks.map(t=>t[0]),...state.habits.items.map(h=>h.name),
+  ...inboxes.slice(1),...rows(0).filter(r=>r.name!==categories[r.cat]?.[0]&&r.name!=="休息"&&r.name!=="待归类").map(r=>r.name)
+]))
 render()

@@ -1,5 +1,5 @@
-const cacheName='shixu-pages-ee6f5c13dff4'
-const shell=['./','index.html','app.js','ui.css','icons.js','manifest.webmanifest','192.png','512.png'].map(path=>new URL(path,self.registration.scope).href)
+const cacheName='shixu-pages-830e9d9242bf'
+const shell=['./','index.html','app.js','ui.css','locale.js','icons.js','Sortable.min.js','manifest.webmanifest','192.png','512.png'].map(path=>new URL(path,self.registration.scope).href)
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(cacheName)
   await cache.addAll(shell.map(url=>new Request(url,{cache:'reload'})))

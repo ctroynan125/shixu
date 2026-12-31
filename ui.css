@@ -74,8 +74,7 @@ header{margin:0 0 28px;min-height:48px}
 .segment button{height:37px;min-width:54px;color:#6f6f74;font-size:16px;padding:0 14px}
 nav{position:fixed;bottom:var(--inset);left:50%;transform:translateX(-50%);z-index:5;padding:5px;max-width:calc(100% - 38px);width:max-content}
 nav.glass{box-shadow:0 7px 32px #15162116,0 2px 9px #03081908,inset 0 1px 2px 1px white,inset 0 -1px 1px white,inset 2px 0 2px #ffffffc9,inset -2px 0 2px #ffffffad}
-nav button{height:56px;width:min(91px,calc((100vw - 52px)/5));min-width:0;flex-direction:column;gap:3px;font-size:11px;font-weight:500;color:var(--muted)}
-nav button.chosen{font-weight:700}
+nav button{height:56px;width:min(91px,calc((100vw - 52px)/5));min-width:0;color:var(--ink)}
 nav .chosen{color:#000}
 nav .chosen svg{stroke-width:2.15}
 .circle.fab{position:fixed;right:max(24px,calc((100vw - 1060px)/2));bottom:calc(var(--inset) + 20px);z-index:6;width:60px;height:60px;color:var(--blue)}
@@ -173,7 +172,6 @@ aside{padding-left:clamp(20px,3vw,44px);border-left:1px solid var(--line)}
 
 .setup{text-align:center;display:flex;align-items:center;flex-direction:column;padding-top:clamp(50px,15vh,160px)}
 .focusActions{width:min(280px,100%)}
-.focusActions .danger{flex:0 0 64px;min-height:48px}
 .setup output{font-size:84px;line-height:1.1;font-weight:350;letter-spacing:-3px}
 .setup p{color:var(--muted);margin:9px 0;letter-spacing:3px}
 .scale{--step:10px;position:relative;overflow:hidden;height:85px;width:min(340px,95%);mask-image:linear-gradient(90deg,transparent,#000 26% 74%,transparent);cursor:grab;touch-action:none}
@@ -195,23 +193,7 @@ body:has(.focus .on){padding-bottom:var(--inset)}
 .dial{position:relative;width:var(--dial);aspect-ratio:1;color:var(--ink);font-size:calc(var(--dial) * .20);font-weight:300;letter-spacing:1px}
 .dial [data-clock]{font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;font-variant-numeric:slashed-zero}
 .dial .long{font-size:.64em}
-dialog.focusLock{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:calc(16px + env(safe-area-inset-top)) 10px var(--inset);border:0;border-radius:0;color:#28292d;background:radial-gradient(circle at 73% 39%,#fff 0 5vh,transparent 5.1vh),linear-gradient(#fafafa,#d4d6d9 49%,#85898d);isolation:isolate}
-.focusLock::before{display:none}
-.focusLock form{display:flex;flex-direction:column;align-items:center;gap:0;min-height:100%;text-align:center}
-.focusLock form>.between{justify-content:center;font-size:13px;gap:6px;margin-bottom:4vh}
-.lockDate{font-size:clamp(15px,5vw,22px);font-weight:600;color:#58595c}
-.focusLock time{font-size:min(24vw,15dvh,130px);font-weight:700;letter-spacing:-.06em;line-height:1.04;background:linear-gradient(150deg,#696a6c,#151619 50%,#818489);background-clip:text;color:transparent;padding:0 .1em;margin-bottom:20px}
-.lockHills{position:absolute;bottom:0;left:0;width:100%;height:59%;z-index:-1}
-.lockCard{margin-top:auto;width:min(100%,460px);background:#ffffff47;border:1px solid #ffffff52;border-radius:26px;overflow:hidden;backdrop-filter:blur(25px);-webkit-backdrop-filter:blur(25px);box-shadow:0 8px 35px #0001}
-.lockLive{display:flex;align-items:center;padding:15px clamp(14px,5vw,22px);color:white;font-size:15px;gap:8px}
-.lockLive svg{color:#242529;background:white;padding:2px;border-radius:5px;margin-right:4px}
-.lockLive output{display:block;font:800 clamp(34px,10vw,46px)/1.1 ui-rounded,system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-top:3px}
-.lockLive output.long{font-size:clamp(23px,7vw,32px)}
-.lockStop{background:#262628bf;border-radius:18px;width:80px;height:56px;font-weight:600;font-size:17px}
-.lockAsk{background:#ffffff9c;font-size:14px;padding:14px 10px}
-.lockAsk .row{margin-top:14px}
-.lockAsk button{height:47px;background:#ffffff40;border-radius:17px;font-size:16px}
-.lockBack{color:white;font-size:14px;height:48px;margin-top:6px}
+
 .dial svg{width:100%;height:100%;position:absolute;inset:0;fill:none;stroke:var(--line);stroke-width:4.4}
 .dial .elapsed{stroke:color-mix(in srgb,var(--ink) 80%,var(--paper));stroke-linecap:round}
 .on .focusName{font-size:15px;gap:9px;min-height:44px;margin:18px 0 5px;color:var(--muted);max-width:90%}
@@ -347,11 +329,11 @@ body:has(dialog[open]){overflow:hidden}
  .block small{font-size:10px;left:4px}
  .matrix{gap:12px 22px}
  .weekly{margin-inline:-16px}
- .reminders .monthTitle{font-size:22px}
+ .reminders .monthTitle,.calendar .monthTitle,.hTop h1{font-size:22px}
  .board .task b{font-size:13px}
  .board .between b{font-size:13px}
  .weekly .between b{font-size:17px}
- .focus header{min-height:44px;margin:0}
+ .focus header{margin:0}
  .focus h1{font-size:22px}
  .focus .circle{width:37px;height:37px}
  .focus .circle:not(.enabled){color:var(--muted)}
@@ -382,7 +364,8 @@ body:has(dialog[open]){overflow:hidden}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 [hidden]{display:none!important}
-.calHeading{display:flex;align-items:center;min-width:0;gap:10px}
+.calHeading [data-do="chain"]{margin-left:auto}
+.calHeading{flex:1;display:flex;align-items:center;min-width:0;gap:10px}
 .calHeading .circle{width:36px;height:36px}
 .calHeading [data-do="scheduleMenu"] svg{width:21px;height:21px}
 .calendar header .segment{flex:none}
@@ -604,7 +587,7 @@ dialog.dayMenu[open]{
 @media(hover:hover){.dayMenu button:hover,.choicePage button:hover{background:#81818916}}
 @keyframes dayMenuIn{from{opacity:0;transform:scale(.93)}}
 @media(max-width:760px){
- main:has(.reminders),main:has(.anchorPage),main:has(.focus){padding-top:calc(3px + env(safe-area-inset-top))}
+ main:has(.workspace),main:has(.reminders),main:has(.anchorPage),main:has(.focus){padding-top:calc(3px + env(safe-area-inset-top))}
 }
 @media(max-width:355px){
  .groupSheet .between .glass{font-size:15px;padding-inline:10px;gap:5px}
@@ -673,21 +656,31 @@ dialog.scheduleDrawer[open]{padding:16px 16px var(--inset);overflow:hidden}
 }
 
 /* 习惯 */
-body:has(main.habits){padding:0}
-main.habits{max-width:712px;padding:calc(18px + env(safe-area-inset-top)) 16px 12px;height:calc(100dvh - var(--inset) - 130px);overflow-y:auto;scrollbar-width:none}
-.habits h1,.hInsights h1{text-align:center;font-size:23px;letter-spacing:1px;margin:21px 0}
+body:has(main.habits){padding-bottom:0}
+main.habits{max-width:700px;padding-bottom:12px;height:calc(100dvh - var(--inset) - 130px);overflow-y:auto;scrollbar-width:none}
+.hInsights h1{text-align:center;font-size:23px;letter-spacing:1px;margin:21px 0}
 .hTop,.hSection,.hLine,.hDate,.hPicker,.hIdentity,.hFoot,.hTip,.hFilters{display:flex;align-items:center;gap:10px}
-.hTop{justify-content:flex-end;gap:13px}
+.hTop{margin-bottom:14px}
+.hTop h1{margin-right:auto}
+.habits>.hTabs{align-items:center;min-height:64px;padding:6px 0 14px}
+@media(max-width:760px){
+ main.habits{padding-top:calc(3px + env(safe-area-inset-top))}
+ .hTop{margin-bottom:9px}
+ .hTop .circle{width:37px;height:37px}
+}
 .hTabs{display:flex;justify-content:center;gap:clamp(7px,3.5vw,22px);margin-bottom:30px}
 .hTabs button{min-height:34px;font-size:16px;padding:4px 2px 6px;color:var(--muted);border-bottom:2px solid transparent;border-radius:0}
 .hTabs svg{fill:currentColor}
+:lang(en).hTabs{gap:clamp(4px,2vw,15px)}
+:lang(en).hTabs button{font-size:clamp(12px,3.5vw,16px)}
+:lang(en).calendar header .segment button{padding-inline:6px;font-size:13px}
 .hTabs .selected{border-color:currentColor;color:var(--ink);font-weight:700}
 .hSection,.hLine,.hIdentity{justify-content:space-between}
 .hSection{padding-left:12px;margin:17px 0 8px;font-size:15px}
 .hSection b{display:flex;align-items:center;gap:10px;letter-spacing:1px;overflow-wrap:anywhere}
 .hSection button,.hArrow{color:var(--muted)}
 .hItems,.hHeats{display:grid;gap:11px}
-.hItem,.hEmpty{background:color-mix(in srgb,var(--ink) 3%,var(--paper));border-radius:24px;position:relative}
+.hItem{background:color-mix(in srgb,var(--ink) 3%,var(--paper));border-radius:24px;position:relative}
 .hSummary{display:grid;grid-template-columns:1fr auto;gap:5px 10px;text-align:left;width:100%;height:100%;min-height:76px;padding:14px 15px 14px 74px;overflow-wrap:anywhere}
 .hSummary b{font-size:15px;align-self:end}
 .hSummary svg{color:var(--muted)}
@@ -708,12 +701,7 @@ main.habits{max-width:712px;padding:calc(18px + env(safe-area-inset-top)) 16px 1
 .hDate small{margin:0 0 3px;font-size:12px}
 .hDate button:nth-child(2){min-width:68px;min-height:42px}
 .hArrow{min-width:38px;min-height:38px}
-.hEmpty{text-align:center;border:1px solid var(--line);border-radius:16px;padding:22px 10px 20px}
-.hEmpty>svg{width:80%;max-height:clamp(125px,26dvh,250px);stroke-width:.65;opacity:.85}
-.hEmpty h2{margin:18px 0 10px;font-size:17px}
-.hEmpty p,.hActions p{font-size:14px;color:var(--muted);line-height:1.65}
-.hEmpty>div{display:flex;justify-content:center;gap:14px;margin-top:16px}
-.hEmpty button{font-size:14px;min-height:38px;padding:0 14px}
+.hActions p{font-size:14px;color:var(--muted);line-height:1.65}
 .hTip{background:var(--paper);padding:15px;border:1px solid var(--line);margin-top:15px;border-radius:22px;box-shadow:0 5px 28px #0001;font-size:15px}
 .hTip>svg{color:#e9a32c}
 .hTip small{line-height:1.55}
@@ -868,11 +856,22 @@ dialog.hLibrary{background:color-mix(in srgb,#bb9179 10%,var(--paper))}
  nav:has(button:nth-child(6)) button{min-width:0}
 }
 @media(max-height:720px){
- .habits h1{margin:16px 0}
  .habits .hTabs{margin-bottom:22px}
- .hEmpty{padding:12px 9px 16px}
- .hEmpty>svg{max-height:22dvh}
- .hEmpty h2{margin:8px 0}
- .hEmpty>div{margin-top:10px}
  .hAmount form{gap:10px}
 }
+
+.calendar>header{position:sticky;top:env(safe-area-inset-top);background:var(--paper);z-index:5}
+@media(prefers-reduced-motion:no-preference){
+ body:has(.drawer[open]) main{animation:revealTasks .32s cubic-bezier(.22,.8,.3,1)}
+ dialog.drawer[open]{animation:slideLists .32s cubic-bezier(.22,.8,.3,1)}
+}
+@keyframes revealTasks{from{transform:translateX(calc(-1 * var(--drawer)));border-radius:0}}
+@keyframes slideLists{from{transform:translateX(-100%)}}
+
+dialog textarea[name=steps]{resize:vertical;padding:12px;border:0;border-radius:12px;font:inherit;font-size:16px;line-height:1.6;color:inherit;background:var(--soft)}
+.chainDays{display:flex;gap:4px}
+.chainDays label{position:relative}
+.chainDays input{position:absolute;inset:0;height:100%;opacity:0;margin:0}
+.chainDays span{text-align:center;line-height:40px;border-radius:20px;background:var(--soft)}
+.chainDays input:checked+span{background:var(--ink);color:var(--paper,#fff)}
+.chainDays input:focus-visible+span{outline:2px solid #007aff}
