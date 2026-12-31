@@ -965,16 +965,19 @@ function preferenceChoice(key,value,label){
 }
 function positionDayMenu(){
   if(!dialog.matches('.dayMenu[open]'))return
-  const rect=main.querySelector('[data-do="days"]').getBoundingClientRect()
+  const rect=main.querySelector(`[data-do="${dialog.dataset.anchor}"]`).getBoundingClientRect()
   const left=page===4?rect.right-dialog.offsetWidth:rect.left
   const top=page===4?rect.bottom-dialog.offsetHeight-8:rect.bottom+6
   dialog.style.setProperty('--menu-x',Math.max(8,Math.min(left,innerWidth-dialog.offsetWidth-8))+'px')
   dialog.style.setProperty('--menu-y',Math.max(8,Math.min(top,innerHeight-dialog.offsetHeight-8))+'px')
 }
 window.addEventListener('resize',positionDayMenu)
-function dayMenu(){
-  const choices=dayOptions.map(n=>preferenceChoice('days',n,n+'天')).join('')
-  modal('时间轴视图',`<div role="group" aria-label="时间轴视图">${choices}</div>`)
+function dayMenu(key='days'){
+  const title={days:'时间轴视图',theme:'外观模式',language:'语言'}[key]
+  const options={days:dayOptions,theme:themes,language:languages}[key]
+  const choices=options.map((v,i)=>key==='days'?preferenceChoice(key,v,v+'天'):preferenceChoice(key,i,v)).join('')
+  modal(title,`<div role="group" aria-label="${title}">${choices}</div>`)
+  dialog.dataset.anchor=key==='days'?key:'detail:'+key
   dialog.className='dayMenu'
   positionDayMenu()
   form.querySelector('[aria-pressed=true]').focus({preventScroll:true})
@@ -1166,13 +1169,6 @@ function settings(){
   const detail=(title,body)=>`<div class="narrow detail"><header>${circle('backSettings','ChevronLeft','返回设置','glass')}<h2>${title}</h2></header>${body}</div>`
   if(window.localAccounts&&settingsDetail==='sync')return detail('同步与备份',localAccounts.panel())
   if(cloud&&settingsDetail==='sync')return detail('同步与备份',syncPanel())
-  if(settingsDetail==='theme'||settingsDetail==='language'){
-    const appearance=settingsDetail==='theme'
-    const options=appearance?themes:languages
-    return detail(appearance?'外观模式':'语言',`<section class="choicePage">
-      <div class="pad">${options.map((s,j)=>preferenceChoice(settingsDetail,j,s)).join('')}</div>
-      <small>${appearance?'选择适合您的界面显示模式':'选择应用显示的语言'}</small></section>`)
-  }
   if(settingsDetail==='anchor')return detail('3 天视图',`<section class="anchorPage">
     <div class="pad">${anchors.map((s,j)=>entry('choose:anchor:'+j,'',s,'',prefs.anchor===j?icon('Check'):'')).join('')}</div>
     <small>设置日程 3 天视图显示哪三天</small></section>`)
@@ -1621,6 +1617,7 @@ document.addEventListener('click',e=>{
       go(1)
       break
     case 'detail':
+      if(id==='theme'||id==='language')return dayMenu(id)
       settingsScroll=window.scrollY
       settingsDetail=id
       window.scrollTo(0,0)

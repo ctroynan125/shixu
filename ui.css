@@ -894,27 +894,30 @@ dialog textarea[name=steps]{resize:vertical;padding:12px;border:0;border-radius:
 .sxLogout{background:#ed504f;color:white;font-weight:600}
 .sxLink{min-height:42px}
 .sxPerson input[hidden]{display:none}
-.sxPanel{--accent:#367eac;min-height:65dvh}
+body:has(main.settings .detail){padding-bottom:var(--inset)}
+main.settings:has(.detail)~nav{display:none}
+html:has(main.settings .sxPanel){scrollbar-width:none}
+html:has(main.settings .sxPanel)::-webkit-scrollbar{display:none}
+.sxPanel{--accent:var(--ink);min-height:65dvh}
 .sxPanel .segment{position:sticky;z-index:2;top:calc(8px + env(safe-area-inset-top));margin:0 0 22px;padding:3px;border-radius:32px}
 .sxPanel .segment button{flex:1;min-width:0;height:34px;padding:0 2px;font-size:15px}
 .sxPanel .segment .chosen:before,.sxPanel [aria-checked=true] .switch{background:var(--accent)}
-.sxPanel .segment .chosen{color:white}
+.sxPanel .segment .chosen{color:var(--paper)}
 .settings .sxPanel h3{color:var(--accent);font-size:15px;margin:23px 4px 10px;font-weight:600}
 .sxPanel .entry,.sxInfo{display:flex;align-items:center;min-height:74px;padding:15px;gap:12px;border-radius:21px;background:var(--soft);margin:10px 0}
 .sxPanel .entry>svg:first-child,.sxInfo svg{flex-shrink:0;color:var(--accent)}
 .sxPanel small{display:block;color:var(--muted);font-size:14px;margin-top:4px;line-height:1.5}
-.sxPanel .entry b,.sxInfo b{font-weight:550;font-size:16px}
-.sxPanel em{font-size:14px;color:var(--accent);font-style:normal;background:#65afdf1c;padding:7px 10px;border-radius:12px;white-space:nowrap}
+.sxPanel .entry b,.sxInfo,.settings .sxPanel .entry{font-size:16px;font-weight:400;letter-spacing:normal}
+.sxPanel .entry small,.sxInfo small{font-size:14px;font-weight:400;letter-spacing:normal}
+.sxPanel em{font-size:14px;color:var(--accent);font-style:normal;background:#8080801c;padding:7px 10px;border-radius:12px;white-space:nowrap}
 .sxPanel .help{margin:12px 12px 24px;line-height:1.6}
-.dark .sxPanel{--accent:#8ac3ef}
 .dark .sxStatus,.dark .sxLink{color:#8ac3ef}
-.dark .sxPanel .segment .chosen{color:#14273b}
 .sxCard{background:radial-gradient(ellipse at 90% 0%,#94def96b,transparent 58%),linear-gradient(120deg,#275578,#396a96 60%,#28496a);box-shadow:inset 0 1px 1px #ffffff90,0 8px 24px #194d7426;text-align:left}
 dialog:has(.sxPerson){width:min(420px,calc(100% - 36px));border-radius:32px;backdrop-filter:blur(32px) saturate(180%);-webkit-backdrop-filter:blur(32px) saturate(180%);box-shadow:inset 0 1px 2px #ffffff85,0 18px 70px #0d233a38}
 .sxCurrent .entry{flex:1;min-width:0;display:flex}
 .sxCurrent .grow{overflow-wrap:anywhere}
 .sxPerson .sxLink{display:flex;gap:6px;align-items:center}
-.sxPanel .entry,.sxInfo{border:1px solid #ffffff55;box-shadow:0 5px 18px #18476609,inset 0 1px 1px #ffffff50;background:linear-gradient(135deg,#8cceff12,transparent),var(--soft)}
+.sxPanel .entry,.sxInfo{border:1px solid #ffffff55;box-shadow:0 5px 18px #00000008,inset 0 1px 1px #ffffff50}
 .sxPanel .segment.glass{backdrop-filter:blur(26px) saturate(170%);-webkit-backdrop-filter:blur(26px) saturate(170%)}
 .sxPanel .entry small{overflow-wrap:anywhere}
 .dark .sxPanel .entry,.dark .sxInfo{border-color:#ffffff15;box-shadow:none}
