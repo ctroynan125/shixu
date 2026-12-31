@@ -1264,7 +1264,7 @@ function render(){
   })
   renderNav()
   const active=$('nav .chosen')
-  if(old&&active)slide(active,old.left-active.getBoundingClientRect().left)
+  if(old?.width&&active?.offsetWidth)slide(active,old.left-active.getBoundingClientRect().left)
   document.title='时序 · '+tabs[page]
   if($('#minutes'))setMinutes(minutes)
   bindHold()
