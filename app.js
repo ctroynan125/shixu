@@ -1196,7 +1196,7 @@ function settings(){
   }
   return `<div class="narrow">
     ${window.localAccounts?localAccounts.card():cloud?accountCard():button('about',icon('Crown',36)+'<span class="grow"><b>时序 · 个人版</b><small id="storageStatus">本机版 · 数据保存在此设备</small></span>'+icon('ChevronRight'),'profile')}
-    ${group('数据同步',(window.localAccounts?row('detail:sync','RotateCcw','同步与备份','WebDAV') :cloud?row('detail:sync','RotateCcw','同步与备份','私人云端'):'')+['iCloud 同步','提醒事项同步','系统日历同步','健康与睡眠'].map((s,i)=>row('system',['Cloud','ListChecks','Calendar','HeartPulse'][i],s,'未连接')).join(''))}
+    ${group('数据同步',(window.localAccounts?row('detail:sync','RotateCcw','同步与备份','WebDAV') :cloud?row('detail:sync','RotateCcw','同步与备份','私人云端'):'')+['iCloud 同步','提醒事项同步','系统日历同步','健康与睡眠'].map((s,i)=>row('system:'+i,['Cloud','ListChecks','Calendar','HeartPulse'][i],s,window.localAccounts?.systemStatus(i)||'未连接')).join(''))}
     ${group('日程与计时',row('detail:nav','SlidersHorizontal','底部导航栏')+row('detail:notifications','Bell','通知')+row('detail:tracking','Timer','时间追踪',prefs.tracking?'开启':'关闭'))}
     ${group('个性化',row('categories','Folder','任务分类')+row('detail:theme','Appearance','外观模式',themes[prefs.theme])+
       row('detail:language','Language','语言',languages[prefs.language])+
@@ -1775,7 +1775,7 @@ document.addEventListener('click',e=>{
       break
     }
     case 'close':return dismissDialog()
-    case 'system':return notice('当前是本地原型，尚未连接苹果服务')
+    case 'system':return window.localAccounts?.system(i)
     case 'about':return cloud?cloud.details():modal('时序 · 个人版','<p>本机版的数据仅保存在当前浏览器中。不同设备之间暂未同步。</p>')
     case 'history':return snapshotHistory(true)
     case 'exportTable':return exportTable()
@@ -1795,7 +1795,9 @@ document.addEventListener('click',e=>{
     case 'eventMode':return choosePref('eventCountdown','日程',['不倒计时','按日程时长倒计时'],[0,1])
     case 'taskMode':return modal('提醒事项计时',`<label>倒计时（分钟）<input type="number" min="0" max="1440" required name="mins" value="${prefs.taskMinutes}"></label><p class="help">填 0 不倒计时，从零开始累计。</p>`,f=>{prefs.taskMinutes=+f.mins})
     case 'quickDuration':return modal('专注默认时长',`<label>分钟<input type="number" min="1" max="120" required name="mins" value="${prefs.quickMinutes||25}"></label>`,f=>{minutes=prefs.quickMinutes=+f.mins})
-    case 'integration':return modal(['快捷计时小组件','Apple Watch 快捷计时','提醒事项记录日历','App 应用计时','睡眠数据','健身数据','正念数据'][i],
+    case 'integration':
+      if((i===4||i===5)&&window.localAccounts)return localAccounts.system(3)
+      return modal(['快捷计时小组件','Apple Watch 快捷计时','提醒事项记录日历','App 应用计时','睡眠数据','健身数据','正念数据'][i],
       '<p class="help">'+(['主屏幕小组件需要原生应用支持。当前可从专注页开始计时。','当前网页无法连接手表，可在手机的专注页开始计时。','待办计时保存在本机的日程时间轴。尚未连接系统日历，暂时无法选择其他日历。','需要使用系统快捷指令获取应用打开与关闭时间，当前网页未连接快捷指令。'][i]||'当前网页未接入苹果健康，无法读取或同步健康记录。')+'</p>')
     case 'choose':
       prefs[id]=+offset

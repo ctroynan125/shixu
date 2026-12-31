@@ -8,7 +8,7 @@ const options=read(storage+':config',{channels:[],merge:true,minutes:0,auto:fals
 const persist=()=>localStorage.setItem(storage+':config',JSON.stringify(options))
 const displayName=()=>state.profile?.name||active?.name||'本机账号'
 let tab=0,connection,busy=false
-const status=()=>busy?'同步中…':connection?.last?'上次同步 '+new Date(connection.last).toLocaleString('zh-CN'):connection?'已连接 · 等待同步':'数据保存在此设备'
+const status=()=>busy?'同步中…':options.slot?'iCloud · '+systemStatus(0):connection?.last?'上次同步 '+new Date(connection.last).toLocaleString('zh-CN'):connection?'已连接 · 等待同步':'数据保存在此设备'
 function avatar(src=state.profile?.avatar){
   return /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(src)?
     '<img class="sxAvatar" alt="个人头像" src="'+src+'">':
@@ -199,6 +199,144 @@ async function run(mode,automatic=false){
   }catch(err){notice(err instanceof TypeError?'连接失败，请检查网络及跨域许可':err.message)}
   finally{busy=false;if(page===4&&!dialog.open)render()}
 }
+const bridge=window.webkit?.messageHandlers?.appleSync
+const titles=['iCloud 同步','提醒事项同步','系统日历同步','健康与睡眠']
+const callApple=args=>bridge.postMessage(args)
+function systemStatus(i){
+  if(!bridge)return ['文件备份','导出清单','导出 ICS','需原生版'][i]
+  return i?'按需读取':options.slot?(options.synced?'已同步 · '+new Date(options.synced).toLocaleString():'等待同步'):'未连接'
+}
+async function syncCloud(manual=false){
+  if(!bridge||!options.slot||busy||document.hidden||dialog.open)return
+  busy=true
+  const slot=options.slot,raw=JSON.stringify(state),baseKey=storage+':icloud:'+slot
+  const check=()=>{
+    if(options.slot!==slot||dialog.open||localStorage.getItem(storage)!==raw||JSON.stringify(state)!==raw)throw Error('记录变化，请稍后重试')
+  }
+  try{
+    check()
+    const args={op:'cloud',slot}
+    if(options.owner)args.owner=options.owner
+    const {text,owner,tag}=await callApple(args)
+    check()
+    const remote=text&&unpackRecords(text)
+    if(tag&&!remote)throw Error('云端备份无效，已停止同步')
+    const base=read(baseKey,null),right=JSON.stringify(remote)
+    let next=state
+    if(!remote&&base)throw Error('云端记录已移除，请断开后重新连接')
+    if(remote&&right!==raw){
+      if(JSON.stringify(base)===raw)next=remote
+      else if(JSON.stringify(base)!==right){
+        next=options.merge&&combine(base,state,remote)
+        if(!next){
+          if(!manual)throw Error('iCloud 版本不同，请手动同步')
+          if(!confirm('两端记录不同。用云端版本替换当前账号？本机原记录可在导入页恢复。取消将保留两端。'))return
+          next=remote
+        }
+      }
+    }
+    const data=JSON.stringify(next)
+    if(data!==right)await callApple({...args,owner,tag,text:packRecords(next)})
+    check()
+    if(data!==raw)localStorage.setItem(backupKey,raw)
+    localStorage.setItem(baseKey,data)
+    options.owner=owner;options.synced=Date.now();persist()
+    if(data!==raw){localStorage.setItem(storage,data);location.reload();return}
+    if(manual)notice('iCloud 同步完成')
+  }catch(e){notice(e.message||String(e))}
+  finally{busy=false;if(page===4&&!dialog.open)render()}
+}
+function system(i){
+  if(!bridge){
+    const actions=[
+      button('account:share','保存 JSON 到文件','primary')+button('importRecords','选择 iCloud 云盘备份恢复','secondary'),
+      button('account:todo','导出未完成清单 TXT','primary'),
+      button('account:ics','导出日程 ICS','primary'),'']
+    return modal(titles[i],'<p>'+['在分享菜单选择「存储到文件 → iCloud 云盘」。另一台设备需手动恢复，恢复会替换记录。','每行一项，可用快捷指令逐行创建提醒。重复导入会产生重复项。','导出全部已安排日程，使用本地时间。请在支持 ICS 的日历中导入。','网页无法访问健康数据。请在两台设备的 iCloud 设置中开启健康同步。'][i]+'</p>'+actions[i])
+  }
+  if(i)return showApple(i)
+  if(!options.slot)return modal(titles[0],'<p>同一 Apple 账户下，两台设备填写相同通道名。每个时序账号请使用不同名称。连接后启动、回到前台和每五分钟同步。</p><label>通道名<input name="slot" required maxlength="48"></label>',f=>{
+    const slot=f.slot.trim()
+    if(!slot||connection||busy)return '请填写名称并先断开 WebDAV 或等待同步结束'
+    if([root,...accounts.map(a=>root+':'+a.id)].some(k=>k!==storage&&read(k+':config',{}).slot===slot))return '通道已用于其他本机账号'
+    options.slot=slot;persist()
+  },'连接并同步',()=>setTimeout(()=>syncCloud(true),500))
+  modal(titles[0],'<p>'+esc(options.slot)+' · '+systemStatus(0)+'</p>'+button('account:icloud','立即同步','primary')+button('account:unlink','断开并保留两端数据','secondary'))
+}
+async function showApple(i,change={}){
+  const op=['','reminders','calendar','health'][i]
+  modal(titles[i],'<p id="appleWait">正在读取…</p>')
+  const marker=$('#appleWait')
+  try{
+    const data=await callApple({op,...change})
+    if(!marker.isConnected||!dialog.open)return
+    const value=(n,u)=>n==null?'暂无可读数据':Math.round(n)+u
+    const html=i===3?'<p>今日步数 · '+value(data.steps,' 步')+'</p><p>昨日中午至今睡眠 · '+value(data.minutes,' 分钟')+'</p><small>仅本机显示。无数据时请检查健康授权。</small>':
+      '<p>'+(i===1?'未完成提醒':'未来七天日程')+' · '+data.length+' 条</p>'+data.map((v,j)=>'<p>'+esc(v.date)+' '+esc(v.title)+(v.token?' <button type="button" class="secondary" data-apple="'+j+'">'+(i===1?'标为完成':'改标题')+'</button>':'')+'</p>').join('')
+    const choices=[]
+    if(i===1)for(const [name,,done,due] of state.tasks){
+      if(!done&&!data.some(v=>v.title===name))choices.push({create:name,due:due?String(Date.parse(due+'T12:00:00')/1000):''})
+    }
+    if(i===2)for(let n=0;n<7;n++)for(const r of agenda(n)){
+      if(r.cat===10&&r.name==='待归类')continue
+      const timestamp=s=>{const d=date(n);return String(d.setHours(0,0,s,0)/1000)}
+      choices.push({create:r.name,start:timestamp(r.start),end:timestamp(r.end)})
+    }
+    const copy=choices.length?'<label>从时序复制到系统（单次）<select id="appleChoice">'+choices.map((v,j)=>'<option value="'+j+'">'+esc((v.start?new Date(v.start*1000).toLocaleString()+' ':'')+v.create)+'</option>').join('')+'</select></label><button type="button" class="secondary" id="appleCopy">写入默认'+(i===1?'提醒列表':'日历')+'</button>':''
+    modal(titles[i],button('system:'+i,'刷新','secondary')+copy+'<div id="appleLive">'+html+'</div>')
+    if(copy)$('#appleCopy').onclick=()=>{
+      const value=choices[$('#appleChoice').selectedIndex]
+      if(confirm('复制「'+value.create+'」到系统？后续修改不会联动。'))showApple(i,value)
+    }
+    form.querySelectorAll('[data-apple]').forEach(b=>b.onclick=()=>{
+      const {token,title}=data[b.dataset.apple]
+      if(i===1){if(confirm('在系统提醒事项中完成此项？'))showApple(i,{token,done:'1'})}
+      else modal('修改系统日程','<input name="title" required>',f=>{
+        if(!f.title.trim())return '请填写标题'
+        setTimeout(()=>showApple(i,{token,title:f.title.trim()}),500)
+      },'保存到日历')
+      if(i===2)form.elements.namedItem('title').value=title
+    })
+  }catch(e){if(marker.isConnected)marker.textContent=e.message||String(e)}
+}
+async function shareFile(kind){
+  let text=packRecords(state),ext='json',type='application/json'
+  if(kind==='todo'){
+    ext='txt';type='text/plain'
+    text=state.tasks.filter(t=>!t[2]).map(t=>t[0].replace(/[\r\n]+/g,' ')).join('\r\n')
+  }
+  if(kind==='ics'){
+    ext='ics';type='text/calendar'
+    const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Shixu//Schedule//ZH']
+    const stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z'
+    for(const [d,list] of Object.entries(state.plans)){
+      const time=s=>new Date(Date.parse(d+'T00:00:00Z')+s*1000).toISOString().replace(/[-:]/g,'').split('.')[0]
+      list.forEach((r,j)=>{
+        if(r.cat===10&&r.name==='待归类')return
+        const name=r.name.replace(/[\\;,]/g,'\\$&').replace(/\r\n?|\n/g,'\\n')
+        lines.push('BEGIN:VEVENT','UID:'+checksum(storage)+'-'+d+'-'+r.start+'@shixu','DTSTAMP:'+stamp,'DTSTART:'+time(r.start),'DTEND:'+time(list[j+1]?.start??86400),'SUMMARY:'+name,'END:VEVENT')
+      })
+    }
+    if(lines.length===3)return notice('没有可导出的日程')
+    text=lines.concat('END:VCALENDAR','').join('\r\n')
+  }
+  if(!text)return notice('没有未完成的待办')
+  const files=[new File([text],'时序-'+Date.now()+'.'+ext,{type})]
+  try{if(navigator.canShare?.({files}))return await navigator.share({files})}
+  catch(e){if(e.name==='AbortError')return}
+  downloadRecords(text,type,ext)
+}
+if(bridge){
+  window.addEventListener('load',()=>syncCloud())
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)return
+    const refresh=dialog.open&&form.querySelector('#appleLive')&&form.querySelector('[data-do^="system:"]')
+    if(refresh)showApple(Number(refresh.dataset.do.split(':')[1]))
+    else syncCloud()
+  })
+  setInterval(()=>syncCloud(),300000)
+}
+
 function switchTo(id){
   sessionStorage.setItem(root+':active',id||'')
   sessionStorage.setItem(root+':settings','1')
@@ -224,7 +362,13 @@ function act(action,id){
       if(!a||!confirm('从列表移除该账号？可通过本机账号列表恢复。'))return
       a.hidden=true;localStorage.setItem(root+':accounts',JSON.stringify(accounts));return accountDialog()
     case 'unhide':accounts.forEach(v=>delete v.hidden);localStorage.setItem(root+':accounts',JSON.stringify(accounts));return accountDialog()
-    case 'dav':return dav(i)
+    case 'share':case 'todo':case 'ics':return shareFile(action)
+    case 'icloud':dialog.close();return syncCloud(true)
+    case 'unlink':
+      if(busy)return notice('请等待同步结束')
+      localStorage.removeItem(storage+':icloud:'+options.slot)
+      delete options.slot;delete options.owner;delete options.synced;dialog.close();break
+    case 'dav':return options.slot?notice('请先断开 iCloud'):dav(i)
     case 'forget':
       if(!confirm('移除本机连接配置？网盘文件将保留。'))return
       if(connection===options.channels[i]){connection=null;auth=''}
@@ -245,6 +389,6 @@ setInterval(()=>{
   else if(options.minutes&&Date.now()-(connection.last||0)>=options.minutes*60000)run('run',true)
 },60000)
 document.addEventListener('visibilitychange',()=>{if(connection&&options.pull&&!document.hidden&&!dialog.open)run('run',true)})
-window.localAccounts={key:storage,card:accountCard,panel,act,page:sessionStorage.getItem(root+':settings')?4:undefined}
+window.localAccounts={key:storage,system,systemStatus,card:accountCard,panel,act,page:sessionStorage.getItem(root+':settings')?4:undefined}
 sessionStorage.removeItem(root+':settings')
 })()

@@ -1,4 +1,4 @@
-const cacheName='shixu-pages-9637167b4dd2'
+const cacheName='shixu-pages-7be67cfbba44'
 const shell=['./','index.html','app.js','accounts.js','ui.css','locale.js','icons.js','Sortable.min.js','manifest.webmanifest','192.png','512.png'].map(path=>new URL(path,self.registration.scope).href)
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(cacheName)
