@@ -299,7 +299,7 @@ function schedule(){
   const month=view===1?'':button('date',date(day).getMonth()+1+'月','monthTitle','选择日期')
   return `<div class="workspace"><section class="calendar">
     <header><div class="calHeading">${circle('scheduleMenu','ScheduleMenu','日程菜单','glass')}${month}${circle('chain','Link2',chainTitle(),'glass')}</div>${segment('view',['天','时间轴','月','列表'],view)}</header>
-    ${scheduleBody()}
+    ${window.localAccounts?.appleRow(2)||''}${scheduleBody()}
     </section><aside><section class="running"><div class="cardtop"><h2>当前活动</h2>${button('insert',icon('Plus',16)+'临时插入','text')}</div>
       <div class="clock" data-clock></div><div class="activity">${glyph(current().cat)}${esc(current().name)}</div>${controls()}</section>${chain()}</aside></div>${circle('add','Plus','新增日程','fab glass')}`
 }
@@ -462,7 +462,7 @@ function tasks(){
   const list=taskView?taskBoard():state.tasks.map(taskItem).join('')||'<div class="empty">暂无待办</div>'
   return `<section class="narrow reminders"><header>${button('drawer',icon('Sidebar',26)+'<span>'+esc(listName())+'</span>','monthTitle',esc(listName()))}
     ${segment('taskView',['List','LayoutGrid','Matrix'].map(k=>icon(k,19)),taskView,['列表','周视图','四象限'])}</header>
-    ${filter?button('filter:0',['','未完成','已完成'][filter]+icon('X',14),'chip'):''}<div class="tasks">${list}</div></section>${circle('task:-1','Plus','新增待办','fab glass')}`
+    ${window.localAccounts?.appleRow(1)||''}${filter?button('filter:0',['','未完成','已完成'][filter]+icon('X',14),'chip'):''}<div class="tasks">${list}</div></section>${circle('task:-1','Plus','新增待办','fab glass')}`
 }
 function taskEditor(i){
   const [name,cat,done,due,q,week,stamp,time='',inbox='收集箱']=state.tasks[i]
@@ -911,7 +911,7 @@ function insights(){
   if(reportTab)return '<section class="reports">'+top+goalsView()+'</section>'
   const range=reportRange(period,shift),data=reportData(range,period)
   const label=(shift? '所选':'本')+periodNames[period]
-  return `<section class="reports">${top}
+  return `<section class="reports">${top}${window.localAccounts?.appleRow(3)||''}
     <div class="period">${segment('period',periodNames,period)}</div>
     <div class="between range">${circle('move:-1','ChevronLeft','上一周期')}
     ${button('present',range.title+'<em>'+(shift?'回到本':'本')+periodNames[period]+'</em>','','回到当前周期')}
@@ -1251,6 +1251,7 @@ function render(){
   const query=page===5&&$('.finder input')?.value
   main.className=page===4?'settings':page===6?'habits':''
   main.innerHTML=[schedule,tasks,focusView,insights,settings,searchPage,habits.view][page]()
+  window.localAccounts?.refreshApple()
   if(query){
     $('.finder input').value=query
     if(query.trim())$('.finder .matches').innerHTML=searchResults(query)

@@ -8,7 +8,7 @@ const options=read(storage+':config',{channels:[],merge:true,minutes:0,auto:fals
 const persist=()=>localStorage.setItem(storage+':config',JSON.stringify(options))
 const displayName=()=>state.profile?.name||active?.name||'本机账号'
 let tab=0,connection,busy=false
-const status=()=>busy?'同步中…':options.slot?'iCloud · '+systemStatus(0):connection?.last?'上次同步 '+new Date(connection.last).toLocaleString('zh-CN'):connection?'已连接 · 等待同步':'数据保存在此设备'
+const status=()=>busy?'同步中…':options.slot&&!localOnly?'iCloud · '+systemStatus(0):connection?.last?'上次同步 '+new Date(connection.last).toLocaleString('zh-CN'):connection?'已连接 · 等待同步':'数据保存在此设备'
 function avatar(src=state.profile?.avatar){
   return /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(src)?
     '<img class="sxAvatar" alt="个人头像" src="'+src+'">':
@@ -200,14 +200,17 @@ async function run(mode,automatic=false){
   finally{busy=false;if(page===4&&!dialog.open)render()}
 }
 const bridge=window.webkit?.messageHandlers?.appleSync
+const localOnly=!!window.shixuLocalOnly
+const appleOps=['','reminders','calendar','health']
 const titles=['iCloud 同步','提醒事项同步','系统日历同步','健康与睡眠']
 const callApple=args=>bridge.postMessage(args)
 function systemStatus(i){
+  if(localOnly&&!i)return '文件备份'
   if(!bridge)return ['文件备份','导出清单','导出 ICS','需原生版'][i]
   return i?'按需读取':options.slot?(options.synced?'已同步 · '+new Date(options.synced).toLocaleString():'等待同步'):'未连接'
 }
 async function syncCloud(manual=false){
-  if(!bridge||!options.slot||busy||document.hidden||dialog.open)return
+  if(localOnly||!bridge||!options.slot||busy||document.hidden||dialog.open)return
   busy=true
   const slot=options.slot,raw=JSON.stringify(state),baseKey=storage+':icloud:'+slot
   const check=()=>{
@@ -247,7 +250,7 @@ async function syncCloud(manual=false){
   finally{busy=false;if(page===4&&!dialog.open)render()}
 }
 function system(i){
-  if(!bridge){
+  if(!bridge||(localOnly&&!i)){
     const actions=[
       button('account:share','保存 JSON 到文件','primary')+button('importRecords','选择 iCloud 云盘备份恢复','secondary'),
       button('account:todo','导出未完成清单 TXT','primary'),
@@ -264,7 +267,7 @@ function system(i){
   modal(titles[0],'<p>'+esc(options.slot)+' · '+systemStatus(0)+'</p>'+button('account:icloud','立即同步','primary')+button('account:unlink','断开并保留两端数据','secondary'))
 }
 async function showApple(i,change={}){
-  const op=['','reminders','calendar','health'][i]
+  const op=appleOps[i]
   modal(titles[i],'<p id="appleWait">正在读取…</p>')
   const marker=$('#appleWait')
   try{
@@ -283,7 +286,8 @@ async function showApple(i,change={}){
       choices.push({create:r.name,start:timestamp(r.start),end:timestamp(r.end)})
     }
     const copy=choices.length?'<label>从时序复制到系统（单次）<select id="appleChoice">'+choices.map((v,j)=>'<option value="'+j+'">'+esc((v.start?new Date(v.start*1000).toLocaleString()+' ':'')+v.create)+'</option>').join('')+'</select></label><button type="button" class="secondary" id="appleCopy">写入默认'+(i===1?'提醒列表':'日历')+'</button>':''
-    modal(titles[i],button('system:'+i,'刷新','secondary')+copy+'<div id="appleLive">'+html+'</div>')
+    const enabled=options[op]
+    modal(titles[i],button('system:'+i,'刷新','secondary')+button('account:appleAuto:'+i,enabled?'关闭页面自动读取':'开启页面自动读取','secondary')+copy+'<div id="appleLive">'+html+'</div>')
     if(copy)$('#appleCopy').onclick=()=>{
       const value=choices[$('#appleChoice').selectedIndex]
       if(confirm('复制「'+value.create+'」到系统？后续修改不会联动。'))showApple(i,value)
@@ -326,13 +330,27 @@ async function shareFile(kind){
   catch(e){if(e.name==='AbortError')return}
   downloadRecords(text,type,ext)
 }
+function appleRow(i){
+  if(!bridge||!options[appleOps[i]])return ''
+  return button('system:'+i,'<span id="appleSummary">'+titles[i]+'</span>','chip')
+}
+async function refreshApple(){
+  const node=$('#appleSummary'),i=[2,1,0,3][page]
+  if(!node||!i||dialog.open||document.hidden)return
+  try{
+    const data=await callApple({op:appleOps[i],summary:'1'})
+    const label=i===3?[(data.steps==null?'步数暂无':Math.round(data.steps)+' 步'),(data.minutes==null?'睡眠暂无':'睡眠 '+Math.round(data.minutes)+' 分钟')].join(' · '):
+      (i===1?'系统待办':'七日日历')+' '+data[0].count+' 条'
+    node.textContent=label+' ›'
+  }catch{node.textContent=titles[i]+' · 检查权限'}
+}
 if(bridge){
   window.addEventListener('load',()=>syncCloud())
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)return
     const refresh=dialog.open&&form.querySelector('#appleLive')&&form.querySelector('[data-do^="system:"]')
     if(refresh)showApple(Number(refresh.dataset.do.split(':')[1]))
-    else syncCloud()
+    else {refreshApple();syncCloud()}
   })
   setInterval(()=>syncCloud(),300000)
 }
@@ -362,13 +380,18 @@ function act(action,id){
       if(!a||!confirm('从列表移除该账号？可通过本机账号列表恢复。'))return
       a.hidden=true;localStorage.setItem(root+':accounts',JSON.stringify(accounts));return accountDialog()
     case 'unhide':accounts.forEach(v=>delete v.hidden);localStorage.setItem(root+':accounts',JSON.stringify(accounts));return accountDialog()
+    case 'appleAuto':{
+      const op=appleOps[i]
+      options[op]=!options[op];persist();dialog.close();render()
+      return notice(options[op]?'进入对应页面时自动读取':'已关闭自动读取')
+    }
     case 'share':case 'todo':case 'ics':return shareFile(action)
     case 'icloud':dialog.close();return syncCloud(true)
     case 'unlink':
       if(busy)return notice('请等待同步结束')
       localStorage.removeItem(storage+':icloud:'+options.slot)
       delete options.slot;delete options.owner;delete options.synced;dialog.close();break
-    case 'dav':return options.slot?notice('请先断开 iCloud'):dav(i)
+    case 'dav':return options.slot&&!localOnly?notice('请先断开 iCloud'):dav(i)
     case 'forget':
       if(!confirm('移除本机连接配置？网盘文件将保留。'))return
       if(connection===options.channels[i]){connection=null;auth=''}
@@ -389,6 +412,6 @@ setInterval(()=>{
   else if(options.minutes&&Date.now()-(connection.last||0)>=options.minutes*60000)run('run',true)
 },60000)
 document.addEventListener('visibilitychange',()=>{if(connection&&options.pull&&!document.hidden&&!dialog.open)run('run',true)})
-window.localAccounts={key:storage,system,systemStatus,card:accountCard,panel,act,page:sessionStorage.getItem(root+':settings')?4:undefined}
+window.localAccounts={key:storage,appleRow,refreshApple,system,systemStatus,card:accountCard,panel,act,page:sessionStorage.getItem(root+':settings')?4:undefined}
 sessionStorage.removeItem(root+':settings')
 })()
